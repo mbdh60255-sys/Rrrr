@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>Al Huda Center WWW.com</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Amiri&display=swap');
+body{
+  margin:0;padding:0;
+  background:black;
+  font-family:'Amiri', serif;
+  color:#00aeff;
+  text-align:center;
+  overflow-x:hidden;
+}
+#splash{
+  position:fixed; top:50%; left:50%;
+  transform:translate(-50%,-50%) scale(0);
+  font-size:30px;
+  color:#00aeff;
+  animation:zoomFade 3s forwards;
+}
+@keyframes zoomFade{
+  0% {transform:translate(-50%,-50%) scale(0); opacity:0;}
+  20% {transform:translate(-50%,-60%) scale(0.5); opacity:0.5;}
+  60% {transform:translate(-50%,-65%) scale(1.5); opacity:1;}
+  100% {transform:translate(-50%,-70%) scale(2.5); opacity:0;}
+}
+.section{display:none;padding:20px;}
+.visible{display:block;}
+input,select{
+  font-size:25px;padding:8px;margin:5px;
+  background:#111;color:#00aeff;border:2px solid #00aeff;border-radius:5px;text-align:center;
+}
+button{
+  font-size:22px;padding:10px 20px;margin:5px;border-radius:8px;border:none;cursor:pointer;transition:0.3s;
+}
+.btn-level{background:#4CAF50;color:white;}
+.btn-discount1{background:#4CAF50;color:white;}
+.btn-discount2{background:#FF9800;color:white;}
+.btn-discount3{background:#F44336;color:white;}
+.btn-discount4{background:#2196F3;color:white;}
+.btn-action{background:#00aeff;color:black;}
+.btn-delete{background:#F44336;color:white;}
+button:hover{opacity:0.8;}
+table{
+  width:95%;
+  margin:auto;
+  border-collapse:collapse;
+  margin-top:15px;
+  color:black;
+  background:white;
+  font-size:18px;
+}
+th,td{border:1px solid black;padding:8px;text-align:center;}
+.success{background:#ccffcc !important;}
+.fail{background:#ffcccc !important;}
+h2{margin-top:15px;}
+</style>
+</head>
+<body>
+
+<div id="splash">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
+
+<div id="loginSection" class="section">
+  <h2>تسجيل الدخول</h2>
+  <input type="email" id="emailInput" placeholder="أدخل بريدك">
+  <button onclick="saveEmail()">تسجيل</button>
+</div>
+
+<div id="studentSection" class="section">
+  <h2>إضافة طالب</h2>
+  <input type="text" id="studentName" placeholder="اسم الطالب"><br>
+  <input type="text" id="subject" placeholder="المقرر"><br>
+  <input type="text" id="from" placeholder="من" style="width:45%;">
+  <input type="text" id="to" placeholder="إلى" style="width:45%;"><br>
+  <input type="text" id="courseType" placeholder="نوع المقرر"><br>
+
+  <button class="btn-level" onclick="showLevels()">اختيار المستوى</button>
+  <select id="levelSelect" style="display:none;" onchange="selectLevel()">
+    <option value="">اختر المستوى</option>
+    <option value="تمهيدي">تمهيدي</option>
+    <option value="المستوى الأول">المستوى الأول</option>
+    <option value="المستوى الثاني">المستوى الثاني</option>
+    <option value="المستوى الثالث">المستوى الثالث</option>
+    <option value="المهرة">المهرة</option>
+    <option value="المدرسة">المدرسة</option>
+  </select><br>
+
+  <input type="number" id="originalScore" placeholder="الدرجة النهائية">
+  <input type="number" id="finalScore" placeholder="الدرجة بعد الخصم" readonly><br>
+
+  <!-- نوع الخصم -->
+  <button class="btn-action" onclick="setDiscountType('percent')">خصم بالمئوية</button>
+  <button class="btn-action" onclick="setDiscountType('points')">خصم بالدرجة</button><br>
+
+  <div id="discountButtons">
+    <!-- أزرار الخصم ستظهر هنا -->
+  </div>
+
+  <button class="btn-action" onclick="addStudent()">إضافة طالب</button><br><br>
+
+  <div id="levelButtons"></div>
+  <div id="tablesContainer"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+
+<script>
+let currentLevel="", discountType="percent";
+const levels=["تمهيدي","المستوى الأول","المستوى الثاني","المستوى الثالث","المهرة","المدرسة"];
+const studentsData={};
+levels.forEach(l=>studentsData[l]=JSON.parse(localStorage.getItem(l))||[]);
+
+window.onload=function(){
+  setTimeout(()=>{
+    document.getElementById("splash").remove();
+    if(localStorage.getItem("userEmail")) showStudentSection();
+    else document.getElementById("loginSection").classList.add("visible");
+  },3000);
+};
+
+function saveEmail(){
+  const email=document.getElementById("emailInput").value;
+  if(email){ 
+    localStorage.setItem("userEmail",email);
+    showStudentSection();
+  } else alert("أدخل بريد صحيح");
+}
+
+function showStudentSection(){
+  document.getElementById("loginSection").classList.remove("visible");
+  document.getElementById("studentSection").classList.add("visible");
+  renderLevelButtons();
+  renderAllTables();
+}
+
+// اختيار المستوى
+function showLevels(){document.getElementById("levelSelect").style.display="inline-block";}
+function selectLevel(){currentLevel=document.getElementById("levelSelect").value;}
+
+// تحديد نوع الخصم
+function setDiscountType(type){
+  discountType=type;
+  const container=document.getElementById("discountButtons");
+  container.innerHTML="";
+  if(type==="percent"){
+    container.innerHTML=`
+      <button class="btn-discount1" onclick="applyDiscount(10)">فتح 10%</button>
+      <button class="btn-discount2" onclick="applyDiscount(10)">شكل 10%</button>
+      <button class="btn-discount3" onclick="applyDiscount(5)">تنبيه 5%</button>
+      <button class="btn-discount4" onclick="applyDiscount(2.5)">تجويد 2.5%</button>`;
+  } else {
+    container.innerHTML=`
+      <button class="btn-discount1" onclick="applyDiscount(1)">فتح 1</button>
+      <button class="btn-discount2" onclick="applyDiscount(1)">شكل 1</button>
+      <button class="btn-discount3" onclick="applyDiscount(0.5)">تنبيه 0.5</button>
+      <button class="btn-discount4" onclick="applyDiscount(0.25)">تجويد 0.25</button>`;
+  }
+}
+
+// تطبيق الخصم
+function applyDiscount(value){
+  let original=parseFloat(document.getElementById("originalScore").value)||0;
+  let final=parseFloat(document.getElementById("finalScore").value)||0;
+  if(final===0) final=original;
+  if(discountType==="percent") final-=original*(value/100);
+  else final-=value;
+  document.getElementById("finalScore").value=final.toFixed(2);
+}
+
+// إضافة طالب
+function addStudent(){
+  const name=document.getElementById("studentName").value;
+  const subj=document.getElementById("subject").value;
+  const from=document.getElementById("from").value;
+  const to=document.getElementById("to").value;
+  const type=document.getElementById("courseType").value;
+  const original=parseFloat(document.getElementById("originalScore").value)||0;
+  const final=parseFloat(document.getElementById("finalScore").value)||0;
+  if(!name||!subj||!currentLevel){alert("أكمل البيانات"); return;}
+  const student={name,subj,from,to,type,original,final,status:""};
+  studentsData[currentLevel].push(student);
+  localStorage.setItem(currentLevel,JSON.stringify(studentsData[currentLevel]));
+  renderTable(currentLevel);
+  clearForm();
+}
+
+function clearForm(){
+  document.getElementById("studentName").value="";
+  document.getElementById("subject").value="";
+  document.getElementById("from").value="";
+  document.getElementById("to").value="";
+  document.getElementById("courseType").value="";
+  document.getElementById("originalScore").value="";
+  document.getElementById("finalScore").value="";
+}
+
+// أزرار المستويات
+function renderLevelButtons(){
+  const container=document.getElementById("levelButtons");
+  container.innerHTML="";
+  levels.forEach(l=>{
+    const btn=document.createElement("button");
+    btn.innerText=l;
+    btn.className="btn-action";
+    btn.onclick=()=>renderTable(l);
+    container.appendChild(btn);
+  });
+  const statsBtn=document.createElement("button");
+  statsBtn.innerText="إحصائيات الطلاب";
